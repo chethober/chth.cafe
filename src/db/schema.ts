@@ -5,6 +5,8 @@ export const settings = sqliteTable('settings', {
   id: text('id').primaryKey(), // e.g. 'cafe_config'
   cafeName: text('cafe_name').notNull().default('CHTH'),
   logoUrl: text('logo_url').default(''),
+  /** Public menu about line under the café name. Empty uses the shared default copy. */
+  tagline: text('tagline').notNull().default(''),
   brandPrimary: text('brand_primary').notNull().default('#059669'), // Tea Emerald Green
   brandSecondary: text('brand_secondary').notNull().default('#064e3b'), // Deep Forest
   appearance: text('appearance').notNull().default('{}'),
@@ -195,8 +197,8 @@ export const customers = sqliteTable('customers', {
 });
 
 // Types exported for frontend & backend consumption
-export type SettingsSelect = Omit<typeof settings.$inferSelect, 'timeZone' | 'calendarSystem' | 'secondaryCalendar' | 'telegramEventsChatId' | 'notifyBookings' | 'stockCategories' | 'loyalty' | 'pickupSlots'>
-  & { timeZone?: string; calendarSystem?: string; secondaryCalendar?: string; telegramEventsChatId?: string; notifyBookings?: boolean; stockCategories?: string | null; loyalty?: string; pickupSlots?: string };
+export type SettingsSelect = Omit<typeof settings.$inferSelect, 'tagline' | 'timeZone' | 'calendarSystem' | 'secondaryCalendar' | 'telegramEventsChatId' | 'notifyBookings' | 'stockCategories' | 'loyalty' | 'pickupSlots'>
+  & { tagline?: string; timeZone?: string; calendarSystem?: string; secondaryCalendar?: string; telegramEventsChatId?: string; notifyBookings?: boolean; stockCategories?: string | null; loyalty?: string; pickupSlots?: string };
 export type CategorySelect = Omit<typeof categories.$inferSelect, 'isPrivate' | 'translations'> & { isPrivate?: boolean; translations?: MenuTranslations };
 export type MenuItemSelect = Omit<typeof menuItems.$inferSelect, 'allergens' | 'dietaryLabels' | 'translations' | 'displayOrder' | 'showcaseOrder'> & { allergens?: string; dietaryLabels?: string; translations?: MenuTranslations; displayOrder?: number; showcaseOrder?: number };
 /** What choosing an option changes in the item's recipe: extra material is positive, material it replaces negative. */

@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS settings (
   id TEXT PRIMARY KEY,
   cafe_name TEXT NOT NULL DEFAULT 'CHTH',
   logo_url TEXT DEFAULT '',
+  tagline TEXT NOT NULL DEFAULT '', -- Public menu about line. Empty uses the shared default copy.
   brand_primary TEXT NOT NULL DEFAULT '#059669',
   brand_secondary TEXT NOT NULL DEFAULT '#064e3b',
   appearance TEXT NOT NULL DEFAULT '{}',

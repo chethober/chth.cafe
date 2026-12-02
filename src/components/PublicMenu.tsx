@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Coffee, GlassWater, Leaf, Cake, Utensils, Search, Plus, Minus, ShoppingBag, X, MapPin, Phone, ChevronRight, Heart, SlidersHorizontal, Sparkles, Shuffle, Globe, BadgePercent, Award, Star, type LucideIcon } from 'lucide-react';
+import { Coffee, GlassWater, Leaf, Cake, Utensils, Search, Plus, Minus, ShoppingBag, X, MapPin, Phone, ChevronRight, Heart, SlidersHorizontal, Sparkles, Shuffle, Globe, BadgePercent, Award, Star, Milk, Nut, Egg, Bean, Wheat, type LucideIcon } from 'lucide-react';
 import { CategorySelect, MenuItemSelect, MenuVariantSelect, SettingsSelect } from '../db/schema';
 import { store } from '../db/store';
 import { getOpeningStatus } from '../utils/openingHours';
@@ -11,11 +11,31 @@ import { PublicEvents } from './PublicEvents';
 import { reducedMotion } from '../ui';
 import { bestPromotion, describePromotion, promotionLineDiscount, promotionLive, type Promotion } from '../utils/promotions';
 import { parseLoyalty, pointsOn, stampsOn } from '../utils/loyalty';
+import { matchesPublicMenuFilters, resolveTagline, type MenuCourse } from '../utils/menuFilters';
 import { usePickupSlots } from './usePickupSlots';
 import { applyDocumentLocale, detectLocale, isolateNumber, localizeMenu, setLocale, useLocale, useT, type Locale } from '../i18n';
 import { LOCALES } from '../chth-kit/locales.js';
 import { footerModel } from '../chth-kit/footer.js';
 import { themeToggleModel, toast } from '../chth-kit/shell.js';
+
+const DIETARY_OPTIONS: { value: string; label: string; Icon: LucideIcon }[] = [
+  { value: 'vegan', label: 'Vegan', Icon: Leaf },
+  { value: 'vegetarian', label: 'Vegetarian', Icon: Leaf },
+  { value: 'gluten-free', label: 'Gluten-free', Icon: Wheat },
+  { value: 'decaf', label: 'Decaf', Icon: Coffee },
+  { value: 'caffeine-free', label: 'Caffeine-free', Icon: Coffee }
+];
+const ALLERGEN_OPTIONS: { value: string; label: string; Icon: LucideIcon }[] = [
+  { value: 'milk', label: 'Milk', Icon: Milk },
+  { value: 'nuts', label: 'Nuts', Icon: Nut },
+  { value: 'gluten', label: 'Gluten', Icon: Wheat },
+  { value: 'egg', label: 'Egg', Icon: Egg },
+  { value: 'soy', label: 'Soy', Icon: Bean }
+];
+const COURSE_OPTIONS: { value: MenuCourse; label: string; Icon: LucideIcon }[] = [
+  { value: 'drink', label: 'Drinks', Icon: Coffee },
+  { value: 'food', label: 'Food', Icon: Utensils }
+];
 
 interface PublicMenuProps {
   settings: SettingsSelect;
@@ -147,6 +167,7 @@ export const PublicMenu: React.FC<PublicMenuProps> = ({ settings, categories: al
   });
   const [dietaryFilter, setDietaryFilter] = useState('');
   const [excludedAllergen, setExcludedAllergen] = useState('');
+  const [courseFilter, setCourseFilter] = useState<'' | MenuCourse>('');
   const [activeSectionId, setActiveSectionId] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [onlyInStock, setOnlyInStock] = useState(false);
@@ -229,12 +250,13 @@ export const PublicMenu: React.FC<PublicMenuProps> = ({ settings, categories: al
   const greeting = t(greetingFor(now, settings.timeZone || 'Asia/Tehran'));
   const money = (amount: number) => isolateNumber(formatMoney(amount, settings.currency, { trimZeros: true }));
   const query = searchQuery.trim().toLocaleLowerCase();
+  const categoryIconById = useMemo(() => new Map(categories.map(category => [category.id, category.icon])), [categories]);
   const matchingItems = menuItems.filter(item =>
-    (!dietaryFilter || item.dietaryLabels?.split(',').some(label => label.trim().toLowerCase() === dietaryFilter)) &&
-    (!excludedAllergen || (!!item.allergens && item.allergens.toLowerCase() !== 'unknown' && !item.allergens.split(',').some(label => label.trim().toLowerCase() === excludedAllergen))) &&
-    (!onlyInStock || item.isInStock) &&
     (!savedOnly || savedItemIds.includes(item.id)) &&
-    [item.name, item.description, item.badge].some(value => value?.toLocaleLowerCase().includes(query))
+    matchesPublicMenuFilters({
+      ...item,
+      categoryIcon: categoryIconById.get(item.categoryId) || categories.find(category => category.id === item.categoryId)?.icon
+    }, { dietary: dietaryFilter, allergen: excludedAllergen, course: courseFilter, onlyInStock, query })
   );
   const orderedCategories = [...categories].sort((a, b) => a.displayOrder - b.displayOrder);
   const sections = orderedCategories
@@ -251,8 +273,10 @@ export const PublicMenu: React.FC<PublicMenuProps> = ({ settings, categories: al
   const pickableItems = sections.flatMap(section => section.items).filter(item => item.isInStock);
   const spinItem = menuItems.find(item => item.id === spin.itemId);
   const savedCount = menuItems.filter(item => savedItemIds.includes(item.id)).length;
-  const activeFilterCount = (dietaryFilter ? 1 : 0) + (excludedAllergen ? 1 : 0);
-  const resetFilters = () => { setSearchQuery(''); setOnlyInStock(false); setSavedOnly(false); setDietaryFilter(''); setExcludedAllergen(''); };
+  const activeFilterCount = (dietaryFilter ? 1 : 0) + (excludedAllergen ? 1 : 0) + (courseFilter ? 1 : 0);
+  const resetFilters = () => { setSearchQuery(''); setOnlyInStock(false); setSavedOnly(false); setDietaryFilter(''); setExcludedAllergen(''); setCourseFilter(''); };
+  const toggleExclusive = <T extends string>(current: T | '', next: T, set: (value: T | '') => void) => set(current === next ? '' : next);
+  const tagline = resolveTagline(settings.tagline);
   const itemIcon = (item: MenuItemSelect) => sections.find(section => section.items.includes(item))?.Icon || categoryIcon(categories.find(category => category.id === item.categoryId)?.icon);
   const hasVariants = (item: MenuItemSelect) => menuVariants.some(variant => variant.menuItemId === item.id);
 
@@ -492,20 +516,22 @@ export const PublicMenu: React.FC<PublicMenuProps> = ({ settings, categories: al
       {account?.signedIn && <AccountDialog account={account} refresh={refreshAccount} open={accountOpen} onClose={() => setAccountOpen(false)} cafeName={settings.cafeName} />}
 
       <section aria-label={t('Café information')} className="pm-hero">
-        <button type="button" className="chth-theme pm-theme-toggle" data-chth-theme-toggle aria-pressed={theme === 'dark'}
-          aria-label={toggle.label} title={toggle.label} dangerouslySetInnerHTML={{ __html: toggle.iconsSvg }} />
-        <AccountButton account={account} onOpen={() => setAccountOpen(true)} />
-        <label className="pm-lang" title={t('Language')}>
-          <Globe size={19} aria-hidden="true" />
-          <span className="sr-only">{t('Language')}</span>
-          <select value={locale} onChange={event => setLocale(event.target.value as Locale)}>
-            {LOCALES.map(l => <option key={l.code} value={l.code} lang={l.code}>{l.native}</option>)}
-          </select>
-        </label>
+        <div className="pm-hero-controls">
+          <AccountButton account={account} onOpen={() => setAccountOpen(true)} />
+          <label className="pm-lang" title={t('Language')}>
+            <Globe size={19} aria-hidden="true" />
+            <span className="sr-only">{t('Language')}</span>
+            <select value={locale} onChange={event => setLocale(event.target.value as Locale)}>
+              {LOCALES.map(l => <option key={l.code} value={l.code} lang={l.code}>{l.native}</option>)}
+            </select>
+          </label>
+          <button type="button" className="chth-theme pm-theme-toggle" data-chth-theme-toggle aria-pressed={theme === 'dark'}
+            aria-label={toggle.label} title={toggle.label} dangerouslySetInnerHTML={{ __html: toggle.iconsSvg }} />
+        </div>
         <div className="pm-hero-copy">
           <p className="pm-eyebrow"><Sparkles size={14} />{greeting}</p>
           <h1>{settings.cafeName}</h1>
-          <p className="pm-tagline">{t('Find your usual. Find a new usual.')}</p>
+          <p className="pm-tagline pm-own">{settings.tagline?.trim() ? tagline : t(tagline)}</p>
           <div className="pm-status">
             <span className={`pm-open-pill ${opening.isOpen ? 'is-open' : ''}`}><i />{opening.label}</span>
             <span>{opening.detail}</span>
@@ -563,8 +589,39 @@ export const PublicMenu: React.FC<PublicMenuProps> = ({ settings, categories: al
       </div>
 
       {filtersOpen && <div id="menu-filters" className="pm-filters">
-        <label>{t('Dietary preference')}<select value={dietaryFilter} onChange={e => setDietaryFilter(e.target.value)}><option value="">{t('All items')}</option>{['vegan', 'vegetarian', 'gluten-free', 'decaf', 'caffeine-free'].map(v => <option key={v} value={v}>{t(v[0].toUpperCase() + v.slice(1))}</option>)}</select></label>
-        <label>{t('Exclude allergen')}<select value={excludedAllergen} onChange={e => setExcludedAllergen(e.target.value)}><option value="">{t('No exclusion')}</option>{['milk', 'nuts', 'gluten', 'egg', 'soy'].map(v => <option key={v} value={v}>{t(v[0].toUpperCase() + v.slice(1))}</option>)}</select></label>
+        <div className="pm-filter-group" role="group" aria-label={t('Food or drink')}>
+          <span className="pm-filter-label">{t('Food or drink')}</span>
+          <div className="pm-filter-chips">
+            {COURSE_OPTIONS.map(({ value, label, Icon }) => (
+              <button key={value} type="button" className="pm-filter-chip" aria-pressed={courseFilter === value}
+                onClick={() => toggleExclusive(courseFilter, value, setCourseFilter)}>
+                <Icon size={16} aria-hidden="true" /><span>{t(label)}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="pm-filter-group" role="group" aria-label={t('Dietary preference')}>
+          <span className="pm-filter-label">{t('Dietary preference')}</span>
+          <div className="pm-filter-chips">
+            {DIETARY_OPTIONS.map(({ value, label, Icon }) => (
+              <button key={value} type="button" className="pm-filter-chip" aria-pressed={dietaryFilter === value}
+                onClick={() => toggleExclusive(dietaryFilter, value, setDietaryFilter)}>
+                <Icon size={16} aria-hidden="true" /><span>{t(label)}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="pm-filter-group" role="group" aria-label={t('Exclude allergen')}>
+          <span className="pm-filter-label">{t('Exclude allergen')}</span>
+          <div className="pm-filter-chips">
+            {ALLERGEN_OPTIONS.map(({ value, label, Icon }) => (
+              <button key={value} type="button" className="pm-filter-chip" aria-pressed={excludedAllergen === value}
+                onClick={() => toggleExclusive(excludedAllergen, value, setExcludedAllergen)}>
+                <Icon size={16} aria-hidden="true" /><span>{t(label)}</span>
+              </button>
+            ))}
+          </div>
+        </div>
         <p>{t('Labels are supplied by café staff. Ask staff about substitutions and cross-contact. Allergen exclusions hide items with unconfirmed labels.')}</p>
       </div>}
 

@@ -114,7 +114,8 @@ function ensureSettingsColumns(db: D1Database) {
       `ALTER TABLE settings ADD COLUMN secondary_calendar TEXT NOT NULL DEFAULT ''`,
       `ALTER TABLE settings ADD COLUMN telegram_events_chat_id TEXT NOT NULL DEFAULT ''`,
       'ALTER TABLE settings ADD COLUMN notify_bookings INTEGER NOT NULL DEFAULT 1',
-      'ALTER TABLE settings ADD COLUMN stock_categories TEXT'
+      'ALTER TABLE settings ADD COLUMN stock_categories TEXT',
+      `ALTER TABLE settings ADD COLUMN tagline TEXT NOT NULL DEFAULT ''`
     ];
     const table = alterStatements[0].split(' ')[2];
     const { results } = await db.prepare(`PRAGMA table_info(${table})`).all();
@@ -354,6 +355,7 @@ app.put('/api/settings', async (c) => {
   const savedSettings = { ...store.getSettings(), ...(current ? mapRow(current as Record<string, unknown>) : {}) };
   const updated = {
     ...savedSettings, ...body,
+    tagline: typeof body.tagline === 'string' ? body.tagline.trim().slice(0, 160) : (typeof savedSettings.tagline === 'string' ? savedSettings.tagline : ''),
     appearance: JSON.stringify(parseAppearance(body.appearance ?? savedSettings.appearance)),
     loyalty: JSON.stringify(parseLoyalty(body.loyalty ?? savedSettings.loyalty)),
     pickupSlots: JSON.stringify(parsePickupSlots(body.pickupSlots ?? savedSettings.pickupSlots)),
@@ -364,10 +366,11 @@ app.put('/api/settings', async (c) => {
     await ensureSettingsColumns(c.env.DB);
     try {
       await c.env.DB.prepare(
-        `UPDATE settings SET cafe_name = ?, logo_url = ?, brand_primary = ?, brand_secondary = ?, currency = ?, tax_rate = ?, open_hours = ?, contact_phone = ?, address = ?, telegram_bot_token = ?, telegram_chat_id = ?, notify_sales = ?, notify_shifts = ?, notify_tasks = ?, notify_daily_report = ?, notify_low_stock = ?, notify_bookings = ?, calendar_system = ?, secondary_calendar = ?, telegram_events_chat_id = ?, appearance = ?, time_zone = ?, loyalty = ?, pickup_slots = ?, updated_at = ? WHERE id = ?`
+        `UPDATE settings SET cafe_name = ?, logo_url = ?, tagline = ?, brand_primary = ?, brand_secondary = ?, currency = ?, tax_rate = ?, open_hours = ?, contact_phone = ?, address = ?, telegram_bot_token = ?, telegram_chat_id = ?, notify_sales = ?, notify_shifts = ?, notify_tasks = ?, notify_daily_report = ?, notify_low_stock = ?, notify_bookings = ?, calendar_system = ?, secondary_calendar = ?, telegram_events_chat_id = ?, appearance = ?, time_zone = ?, loyalty = ?, pickup_slots = ?, updated_at = ? WHERE id = ?`
       ).bind(
         updated.cafeName,
         updated.logoUrl,
+        updated.tagline,
         updated.brandPrimary,
         updated.brandSecondary,
         updated.currency,
