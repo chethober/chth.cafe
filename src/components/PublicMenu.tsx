@@ -475,12 +475,8 @@ export const PublicMenu: React.FC<PublicMenuProps> = ({ settings, categories: al
     setOrderError('');
   };
   const setLinePerson = (id: string, forPerson: string) => {
-    setCart(previous => previous.map(line => {
-      if (line.id !== id) return line;
-      const personKey = forPerson.trim();
-      const nextId = `${line.item.id}-${line.variants.map(variant => variant.id).sort().join('-') || 'default'}-${personKey || 'any'}`;
-      return { ...line, id: nextId, forPerson: personKey || undefined };
-    }));
+    // Keep a stable line id so the person input does not remount (and lose focus) on each keystroke.
+    setCart(previous => previous.map(line => line.id === id ? { ...line, forPerson: forPerson.slice(0, 40) || undefined } : line));
   };
   const openDetail = (item: MenuItemSelect) => {
     if (submittingRef.current) return;
