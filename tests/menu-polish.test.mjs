@@ -12,6 +12,11 @@ import {
   matchesPublicMenuFilters,
   resolveTagline
 } from '../src/utils/menuFilters.ts';
+import {
+  NOTE_PRESETS,
+  formatOptionDelta,
+  tableFromSearch
+} from '../src/utils/menuExperience.ts';
 
 let checks = 0;
 const check = (actual, expected) => { assert.deepEqual(actual, expected); checks++; };
@@ -58,6 +63,16 @@ ok(!matchesPublicMenuFilters(sold, { onlyInStock: true }));
 ok(matchesPublicMenuFilters(latte, { query: 'latte' }));
 ok(!matchesPublicMenuFilters(latte, { query: 'matcha' }));
 
+// --- Menu experience helpers ----------------------------------------------
+check(tableFromSearch('?table=04'), '04');
+check(tableFromSearch('?lang=fa&table=12A'), '12A');
+check(tableFromSearch('?lang=fa'), '');
+check(formatOptionDelta(0, n => `$${n}`), '');
+check(formatOptionDelta(1.5, n => `$${n}`), '+$1.5');
+check(formatOptionDelta(-0.5, n => `$${n}`), '−$0.5');
+ok(NOTE_PRESETS.includes('Extra hot'));
+ok(NOTE_PRESETS.includes('To go'));
+
 // --- Settings API persists tagline ----------------------------------------
 const SECRET = 'test-session-secret-with-at-least-32-characters';
 const bundle = await build({ entryPoints: ['src/server.ts'], bundle: true, format: 'esm', platform: 'browser', loader: { '.sql': 'text' }, write: false });
@@ -92,6 +107,25 @@ check(publicView.body.data.tagline, 'Small batch. Big cups.');
 
 const cleared = await json(await request('/api/settings', { ...saved.body.data, tagline: '   ' }, 'PUT', cookie));
 check(cleared.body.data.tagline, '');
+
+const withShout = await json(await request('/api/settings', {
+  ...cleared.body.data,
+  shoutOut: '  Cortado flight tonight  '
+}, 'PUT', cookie));
+check(withShout.status, 200);
+check(withShout.body.data.shoutOut, 'Cortado flight tonight');
+
+const publicAfter = await json(await request('/api/settings'));
+check(publicAfter.body.data.shoutOut, 'Cortado flight tonight');
+
+const menu = await json(await request('/api/menu'));
+check(menu.status, 200);
+ok(Array.isArray(menu.body.data));
+for (const category of menu.body.data) {
+  for (const item of category.items || []) {
+    ok('fewLeft' in item);
+  }
+}
 
 console.log(`menu-polish: ${checks} checks passed`);
 await mf.dispose();

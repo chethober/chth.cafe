@@ -169,6 +169,9 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ settings, onSettin
                     <Field label={tr('About line')} optional hint={tr('Shown under the café name on the public menu. Leave blank for the default.')}>{(id, hint) => (
                       <Input id={id} aria-describedby={hint} maxLength={160} value={formData.tagline || ''} onChange={e => edit({ tagline: e.target.value })} placeholder={tr('Find your usual. Find a new usual.')} />
                     )}</Field>
+                    <Field label={tr('Today’s specials')} optional hint={tr('Staff shout-out under the about line. Leave blank to hide.')}>{(id, hint) => (
+                      <Input id={id} aria-describedby={hint} maxLength={200} value={formData.shoutOut || ''} onChange={e => edit({ shoutOut: e.target.value })} placeholder={tr('e.g. Saffron latte · pistachio bun')} />
+                    )}</Field>
                     <div className="ws-form-row cols-2">
                       <Field label={tr('Address')} optional>{id => <Input id={id} value={formData.address || ''} onChange={e => edit({ address: e.target.value })} />}</Field>
                       <Field label={tr('Phone')} optional>{id => <Input id={id} type="tel" value={formData.contactPhone || ''} onChange={e => edit({ contactPhone: e.target.value })} />}</Field>
